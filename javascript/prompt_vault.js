@@ -744,6 +744,7 @@
             const now = (p ? p.value : '') + '\u0001' + (n ? n.value : '');
             if (now !== last) { last = now; refreshMarks(); }
             watchGenerate();
+            webuiSuggest();
         }, 800);
         loadLibrary();
         reloadSaved();
@@ -759,7 +760,51 @@
         }
     }
 
-    window.promptVault = {reloadSaved, reloadLibrary: loadLibrary, split, key, dedupePrompt, attachSuggest};
+    // ------------------------------------------------------------------ the WebUI's tabs, on any Gradio
+
+    // a tab's button: by the id Gradio 4 and 6 give it (tab_<id>-button), by the panel it controls, then
+    // by its name in the tab bar (Gradio 3: #tabs > .tab-nav, Gradio 6: #tabs > .tab-wrapper > [role=tablist])
+    function tabButton(id, name) {
+        const root = app();
+        const direct = root.querySelector(`#tab_${id}-button`) || root.querySelector(`button[aria-controls="tab_${id}"]`);
+        if (direct || !name) return direct;
+        return [...root.querySelectorAll('#tabs > .tab-nav button, #tabs > div > button, #tabs > .tab-wrapper [role=tablist] button, #tabs [role=tab]')]
+            .find((b) => b.textContent.trim().replace(/\s+/g, ' ').endsWith(name)) || null;
+    }
+
+    function openTab(id, name) {
+        const go = window['switch_to_' + id];
+        if (typeof go === 'function') { try { go(); return; } catch (e) { /* by its button, then */ } }
+        const b = tabButton(id, name);
+        if (b) b.click();
+    }
+
+    // an element that may not be on the page yet: Gradio 6 puts a tab's content there the first time it
+    // is opened. Resolves with the element, or null after `ms`.
+    function mounted(selector, ms = 6000) {
+        const now = app().querySelector(selector);
+        if (now) return Promise.resolve(now);
+        return new Promise((resolve) => {
+            const t0 = Date.now();
+            const look = () => {
+                const found = app().querySelector(selector);
+                if (found || Date.now() - t0 > ms) { resolve(found || null); return; }
+                setTimeout(look, 80);
+            };
+            setTimeout(look, 80);
+        });
+    }
+
+    // the prompt box of txt2img or img2img, its tab opened first when the box is not on the page yet
+    async function promptBox(tab, negative) {
+        const sel = `#${tab}_${negative ? 'neg_prompt' : 'prompt'} textarea`;
+        if (app().querySelector(sel)) return app().querySelector(sel);
+        openTab(tab, tab);
+        return mounted(sel);
+    }
+
+    window.promptVault = {reloadSaved, reloadLibrary: loadLibrary, split, key, dedupePrompt, attachSuggest,
+        tabButton, openTab, mounted, promptBox};
 
     const boot = () => { if (!start()) setTimeout(boot, 500); };
     if (typeof onUiLoaded === 'function') onUiLoaded(boot);

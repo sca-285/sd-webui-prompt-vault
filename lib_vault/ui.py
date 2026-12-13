@@ -22,7 +22,34 @@ from . import llama
 INTO = ["Replace", "Append"]
 READ_WITH = ["WD14 tags", "Model tags", "Model description", "WD14 tags + model description"]
 
+# The prompt boxes of txt2img and img2img, kept as the WebUI makes them (on_after_component), so Pull
+# and Send work through Gradio's own state. On Gradio 6 a tab is only put on the page once it is
+# opened, so a box of img2img may not be there for the page's script to read or write.
+PROMPT_BOXES = ("txt2img_prompt", "txt2img_neg_prompt", "img2img_prompt", "img2img_neg_prompt")
+_boxes = {}
+
+
+def remember_component(component, **kwargs):
+    elem_id = kwargs.get("elem_id") or getattr(component, "elem_id", None)
+    if elem_id in PROMPT_BOXES and elem_id not in _boxes:
+        _boxes[elem_id] = component
+
+
+def _prompt_boxes():
+    return [_boxes[i] for i in PROMPT_BOXES] if all(i in _boxes for i in PROMPT_BOXES) else None
+
+
+# what the page shows in a box, read where the box is on the page; null where it is not (Gradio 6,
+# a tab not opened yet), then the box's value in Gradio's state is used
 JS_PULL = """
+function(target, pos, neg, ...boxes) {
+    const get = (id) => { const el = gradioApp().querySelector('#' + id + ' textarea'); return el ? el.value : null; };
+    return [target, get(target + '_prompt'), get(target + '_neg_prompt'), ...boxes];
+}
+"""
+
+# Pull without the boxes in hand: only what is on the page
+JS_PULL_PAGE = """
 function(target, pos, neg) {
     const get = (id) => { const el = gradioApp().querySelector('#' + id + ' textarea'); return el ? el.value : null; };
     const p = get(target + '_prompt'), n = get(target + '_neg_prompt');
@@ -30,6 +57,14 @@ function(target, pos, neg) {
 }
 """
 
+JS_CLEAN = """
+function(target, pos, neg) {
+    const clean = (value) => (window.promptVault && promptVault.dedupePrompt) ? promptVault.dedupePrompt(value || '') : (value || '');
+    return [target, clean(pos), clean(neg)];
+}
+"""
+
+# Send without the boxes in hand (they were not seen being made): written on the page, as before
 JS_SEND = """
 function(target, pos, neg) {
     const clean = (value) => (window.promptVault && promptVault.dedupePrompt) ? promptVault.dedupePrompt(value || '') : (value || '');
@@ -46,6 +81,24 @@ function(target, pos, neg) {
     return [target, pos, neg];
 }
 """
+
+
+def pull_from(target, page_pos, page_neg, t2i_pos, t2i_neg, i2i_pos, i2i_neg):
+    state_pos, state_neg = (i2i_pos, i2i_neg) if target == "img2img" else (t2i_pos, t2i_neg)
+    pos = page_pos if page_pos is not None else state_pos
+    neg = page_neg if page_neg is not None else state_neg
+    return pos or "", neg or ""
+
+
+def send_to(target, pos, neg):
+    """The editor into the chosen tab's boxes; an empty one leaves that box as it is."""
+    keep = gr.update()
+    pos_out = gr.update(value=pos) if (pos or "").strip() else keep
+    neg_out = gr.update(value=neg) if (neg or "").strip() else keep
+    if target == "img2img":
+        return pos, neg, keep, keep, pos_out, neg_out
+    return pos, neg, pos_out, neg_out, keep, keep
+
 
 JS_RELOAD_SAVED = "function(){ if (window.promptVault) window.promptVault.reloadSaved(); return []; }"
 
@@ -264,8 +317,15 @@ def build():
             lines.append("WD14: loaded" if wd14._state["session"] is not None else "WD14: not loaded")
             return _note("<br>".join(lines))
 
-        pull.click(None, _js=JS_PULL, inputs=[target, positive, negative], outputs=[target, positive, negative])
-        send.click(None, _js=JS_SEND, inputs=[target, positive, negative], outputs=[target, positive, negative])
+        boxes = _prompt_boxes()
+        if boxes:
+            pull.click(pull_from, _js=JS_PULL, inputs=[target, positive, negative] + boxes,
+                       outputs=[positive, negative])
+            send.click(send_to, _js=JS_CLEAN, inputs=[target, positive, negative],
+                       outputs=[positive, negative] + boxes)
+        else:
+            pull.click(None, _js=JS_PULL_PAGE, inputs=[target, positive, negative], outputs=[target, positive, negative])
+            send.click(None, _js=JS_SEND, inputs=[target, positive, negative], outputs=[target, positive, negative])
         clear.click(lambda: ("", ""), outputs=[positive, negative])
 
         tool.change(show_tool, inputs=[tool], outputs=[tipo_pane, qwen_pane, image_pane])

@@ -468,11 +468,15 @@
         } else if (where === 'vault') {
             if (write($('#pv_positive textarea'), p)) toast('In the Vault editor' + note);
         } else if (where === 'txt2img' || where === 'img2img') {
-            if (write($(`#${where}_prompt textarea`), p)) {
+            // on Gradio 6 a tab's box is on the page only once the tab has been opened
+            const pv = window.promptVault;
+            const box = $(`#${where}_prompt textarea`);
+            (box || !(pv && pv.promptBox) ? Promise.resolve(box) : pv.promptBox(where)).then((area) => {
+                if (!write(area, p)) { toast('The ' + where + ' prompt box is not on the page', true); return; }
                 toast('In ' + where + note);
                 const go = window['switch_to_' + where];
                 if (typeof go === 'function') { try { go(); } catch (e) { /* a nicety */ } }
-            }
+            });
         } else if (where === 'muse' && window.pvMuse && window.pvMuse.setOwn) {
             window.pvMuse.setOwn(p).then(() => toast("Muse's Your prompt: Build around it with Enter there" + note));
         }

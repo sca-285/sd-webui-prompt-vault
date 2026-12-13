@@ -22,6 +22,14 @@
     const $ = (sel, root) => (root || app()).querySelector(sel);
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+    // an element that may not be on the page yet, waited for a few seconds
+    async function until(selector, ms = 6000) {
+        const pv = window.promptVault;
+        if (pv && pv.mounted) return pv.mounted(selector, ms);
+        for (let t = 0; t < ms; t += 100) { const n = $(selector); if (n) return n; await wait(100); }
+        return $(selector);
+    }
+
     function icon(cls) {
         const span = document.createElement('span');
         span.className = cls;
@@ -37,22 +45,34 @@
         toast.t = setTimeout(() => { box.className = ''; }, bad ? 5000 : 2200);
     }
 
+    const TAB_ID = 'prompt_vault_tab';
+    const TAB_NAME = 'Prompt Vault';
+
+    // the Vault tab's button: by its id (Gradio 4 and 6: tab_<id>-button), by the panel it controls, or by
+    // its name in the tab bar (Gradio 3: #tabs > .tab-nav, Gradio 6: #tabs > .tab-wrapper > [role=tablist])
     function vaultTabButton() {
-        return [...app().querySelectorAll('#tabs > .tab-nav button, #tabs > div > button')]
-            .find((b) => b.textContent.trim().replace(/\s+/g, ' ').endsWith('Prompt Vault'));
+        const pv = window.promptVault;
+        if (pv && pv.tabButton) return pv.tabButton(TAB_ID, TAB_NAME);
+        return $(`#tab_${TAB_ID}-button`) || $(`button[aria-controls="tab_${TAB_ID}"]`)
+            || [...app().querySelectorAll('#tabs > .tab-nav button, #tabs > div > button, #tabs > .tab-wrapper [role=tablist] button, #tabs [role=tab]')]
+                .find((b) => b.textContent.trim().replace(/\s+/g, ' ').endsWith(TAB_NAME));
     }
 
-    // the icon in front of the tab's name: style.css draws it where the button says which tab it is
-    // (Gradio 4); older WebUIs get it here, again whenever the tab bar is redrawn
-    function tabIcon() {
+    // style.css draws the icon on a button it can find by id or by aria-controls (Gradio 4 and 6); a
+    // button with neither (Gradio 3) gets it here, again whenever the tab bar is redrawn
+    const cssDrawsIcon = (b) => b.id === `tab_${TAB_ID}-button` || b.getAttribute('aria-controls') === `tab_${TAB_ID}`;
+    function putIcon() {
         const b = vaultTabButton();
-        if (!b || b.getAttribute('aria-controls')) return;
-        if (!b.querySelector('.pv-tab-icon')) b.prepend(icon('pv-tab-icon'));
-        if (!tabIcon.watching && b.parentElement) {
-            tabIcon.watching = true;
-            new MutationObserver(() => { const x = vaultTabButton(); if (x && !x.querySelector('.pv-tab-icon')) x.prepend(icon('pv-tab-icon')); })
-                .observe(b.parentElement, {childList: true, subtree: true});
-        }
+        if (b && !cssDrawsIcon(b) && !b.querySelector('.pv-tab-icon')) b.prepend(icon('pv-tab-icon'));
+        return b;
+    }
+    function tabIcon() {
+        const b = putIcon();
+        if (!b || tabIcon.watching) return;
+        const bar = $('#tabs > .tab-nav') || $('#tabs > .tab-wrapper') || b.parentElement;
+        if (!bar) return;
+        tabIcon.watching = true;
+        new MutationObserver(putIcon).observe(bar, {childList: true, subtree: true});
     }
 
     // the image the gallery shows: the one picked, or the first
@@ -78,16 +98,16 @@
         const tabButton = vaultTabButton();
         if (!tabButton) { toast('The Prompt Vault tab is not on the page', true); return; }
         tabButton.click();
-        await wait(150);
-        const rail = $('#pv_tool_rail');
+        // Gradio 6 puts the tab's content on the page the first time it is opened: wait for it
+        const rail = await until('#pv_tool_rail');
         const imageOpt = rail && [...rail.querySelectorAll('label, input, button')].find((n) =>
             (n.value === 'Image') || ((n.textContent || '').trim() === 'Image'));
         if (imageOpt) { imageOpt.click(); await wait(250); }
-        const pane = $('#pv_image');
+        const pane = await until('#pv_image');
         if (!pane) { toast('Image → Prompt is not ready: open it once and try again', true); return; }
         const clear = $('#pv_image_input button[aria-label="Clear"], #pv_image_input button[title="Clear"]');
         if (clear) { clear.click(); await wait(250); }
-        const input = $('#pv_image_input input[type="file"]');
+        const input = await until('#pv_image_input input[type="file"]', 3000);
         if (!input) { toast('Image → Prompt is not ready: open it once and try again', true); return; }
         const dt = new DataTransfer();
         dt.items.add(file);
@@ -101,7 +121,8 @@
     function sendButtons() {
         for (const tab of ['txt2img', 'img2img']) {
             const row = $(`#image_buttons_${tab}`);
-            if (!row || $(`#${tab}_send_to_prompt_vault`)) continue;
+            // Gradio 6 puts the row on the page before its buttons: wait for them
+            if (!row || !row.firstElementChild || $(`#${tab}_send_to_prompt_vault`)) continue;
             const like = $(`#${tab}_send_to_extras`) || row.querySelector('button');
             const b = document.createElement('button');
             b.id = `${tab}_send_to_prompt_vault`;
@@ -115,10 +136,25 @@
         }
     }
 
-    const boot = () => {
+    // txt2img's and img2img's buttons: on Gradio 6 img2img is put on the page the first time it is opened,
+    // so the button is added whenever a gallery's buttons show up, not only once at load
+    let watching = false;
+    function watchMounts() {
+        if (watching) return;
+        watching = true;
+        if (typeof onElementMounted === 'function') {
+            onElementMounted('#image_buttons_txt2img, #image_buttons_img2img', sendButtons);
+            onElementMounted(`#tab_${TAB_ID}-button, button[aria-controls="tab_${TAB_ID}"]`, tabIcon);
+        }
+        if (typeof onUiTabChange === 'function') onUiTabChange(() => { tabIcon(); sendButtons(); });
+        if (typeof onAfterUiUpdate === 'function') onAfterUiUpdate(() => { if (!$('#img2img_send_to_prompt_vault')) sendButtons(); });
+    }
+
+    const boot = (tries = 0) => {
         tabIcon();
         sendButtons();
-        if (!vaultTabButton() || !$('#image_buttons_txt2img')) setTimeout(boot, 800);
+        watchMounts();
+        if ((!vaultTabButton() || !$('#image_buttons_txt2img')) && tries < 40) setTimeout(() => boot(tries + 1), 800);
     };
     if (typeof onUiLoaded === 'function') onUiLoaded(boot);
     else document.addEventListener('DOMContentLoaded', () => setTimeout(boot, 1000));

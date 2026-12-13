@@ -361,6 +361,13 @@
     const TARGET_NAMES = {txt2img: 'txt2img', img2img: 'img2img', vault: 'the Vault editor'};
 
     const area = (id) => app().querySelector('#' + id + ' textarea');
+    // txt2img's or img2img's prompt box; on Gradio 6 img2img is put on the page when first opened, so
+    // its tab is opened and the box waited for
+    const targetBox = async (target) => {
+        if (target === 'vault' || area(TARGETS[target])) return area(TARGETS[target]);
+        const pv = window.promptVault;
+        return pv && pv.promptBox ? pv.promptBox(target) : null;
+    };
 
     function write(box, value) {
         box.value = value;
@@ -459,11 +466,11 @@
         return pv && pv.dedupePrompt ? pv.dedupePrompt(value || '') : (value || '');
     }
 
-    function send(target) {
+    async function send(target) {
         const it = idea();
         if (!it) return;
         const s = st();
-        const pos = area(TARGETS[target]);
+        const pos = await targetBox(target);
         if (!pos) { toast('The ' + TARGET_NAMES[target] + ' prompt box is not on the page', true); return; }
         write(pos, cleanPrompt(s.send_mode === 'append' && pos.value.trim() ? addMissing(pos.value, fullPrompt(it)) : fullPrompt(it)));
         const go = window['switch_to_' + target];
@@ -478,12 +485,14 @@
 
     // the idea goes into the chosen tab (txt2img, or img2img with its own input image) and that tab's
     // Generate button is pressed: the WebUI's own model and settings
-    function generateImage() {
+    async function generateImage() {
         const it = idea();
         if (!it || M.gen) return;
         const tab = genTab();
-        const pos = area(TARGETS[tab]);
-        const go = app().querySelector(`#${tab}_generate`);
+        const pos = await targetBox(tab);
+        const go = app().querySelector(`#${tab}_generate`)
+            || (window.promptVault && window.promptVault.mounted ? await window.promptVault.mounted(`#${tab}_generate`) : null);
+        if (M.gen) return;
         if (!pos || !go) { toast(tab + ' is not on the page', true); return; }
         if (generating()) { toast('An image is being generated: wait for it', true); return; }
         const s = st();

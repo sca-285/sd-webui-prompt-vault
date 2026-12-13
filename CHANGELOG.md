@@ -6,6 +6,16 @@ Your data (`prompt_vault/` in the WebUI folder) is never touched by an update.
 
 ## Unreleased
 
+### reForge on Gradio 6
+- The Vault tab's button found by its id (`tab_<id>-button`) and in Gradio 6's tab bar
+  (`#tabs > .tab-wrapper > [role=tablist]`): its icon and the 🖼️ Send to Vault buttons are back.
+- Tabs put on the page only once opened: the Send to Vault button reaches img2img when it first shows; Send to
+  Vault waits for the Vault tab's tools to be there.
+- 📥 Pull and 📤 Send go through Gradio's own state of the txt2img and img2img prompts, so img2img works before
+  its tab has been opened; Muse's and Chat's sends open the tab and wait for its prompt box.
+- Freeing VRAM for the vision model knows reForge's ComfyUI memory manager (`comfy.model_management`).
+- Gradio 3.41 and 4.40 checked the same way.
+
 ### Answers
 - 📏 Length beside Verify: one answer from 2K to 32K tokens, or Max (all the context has left); Settings'
   longest answer goes to 32K.

@@ -47,6 +47,7 @@ def on_app_started(_demo, app):
     threading.Thread(target=warm, name="prompt-vault-warm", daemon=True).start()
 
 
+script_callbacks.on_after_component(ui.remember_component)
 script_callbacks.on_ui_tabs(on_ui_tabs)
 script_callbacks.on_ui_settings(settings.register)
 script_callbacks.on_app_started(on_app_started)

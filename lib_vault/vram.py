@@ -27,7 +27,8 @@ LOG = "[Prompt Vault]"
 
 def _memory_manager():
     for path in ("backend.memory_management",              # Forge, Forge Classic
-                 "ldm_patched.modules.model_management"):  # reForge
+                 "ldm_patched.modules.model_management",   # reForge (Gradio 3/4)
+                 "comfy.model_management"):                # reForge on Gradio 6, its ComfyUI in comfy/
         try:
             return importlib.import_module(path)
         except Exception:
