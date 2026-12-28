@@ -8,7 +8,7 @@ A prompt workbench for **Stable Diffusion WebUI Forge**, **reForge** and **Forge
 a searchable tag library, saved prompts and history, and three local AI helpers (TIPO,
 Qwen-VL and the WD14 tagger) in one tab.
 
-![Muse on Forge: the idea card over txt2img](docs/muse-forge.webp)
+![Muse on Forge Neo: the idea card over txt2img](docs/muse-forge.webp)
 
 ## Features
 
@@ -45,7 +45,7 @@ Qwen-VL and the WD14 tagger) in one tab.
 
   ![Send to Prompt Vault, under the txt2img gallery](docs/send-to-vault.webp)
 
-  ![Image → Prompt with a result sent from txt2img](docs/image-prompt.webp)
+  ![Image → Prompt with a picture loaded](docs/image-prompt.webp)
 
   ![The Vault tab, with its icon](docs/vault-tab.webp)
 
@@ -155,7 +155,7 @@ Qwen-VL and the WD14 tagger) in one tab.
     the answer, a copy or a prompt. Off, such a model answers at once. Qwen3-VL Instruct does not think.
     A newer model needs a recent llama.cpp build.
 
-  ![Qwen Chat on Muse's card: an image and a Markdown file, and the prompt of txt2img](docs/qwen-chat.webp)
+  <img src="docs/qwen-chat.webp" width="340" alt="A new chat on Muse's card, with the ready-made roles to start from">
 - **💡 Muse**, a floating button on every tab that gives prompt ideas when you ask
   (click it, or `Alt+M`), or by itself every 5–30 minutes with the clock on its card
   (never while an image is generating).
