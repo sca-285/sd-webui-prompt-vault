@@ -47,6 +47,46 @@ def on_app_started(_demo, app):
     threading.Thread(target=warm, name="prompt-vault-warm", daemon=True).start()
 
 
+try:
+    from modules import scripts as _scripts
+except Exception:  # not in a WebUI (the tests)
+    _scripts = None
+
+if _scripts is not None:
+    class PromptVaultFreeOnGenerate(_scripts.Script):
+        """Settings → Prompt Vault → Memory: stop the chat model, TIPO and WD14 as an image is generated.
+        No controls of its own; it runs for every generation, the API's too."""
+
+        def title(self):
+            return "Prompt Vault: free its models on Generate"
+
+        def show(self, is_img2img):
+            return _scripts.AlwaysVisible
+
+        def ui(self, is_img2img):
+            return []
+
+        def _free(self, p):
+            if getattr(p, "_pv_freed", False):
+                return
+            try:
+                p._pv_freed = True
+            except Exception:
+                pass
+            try:
+                from lib_vault import llama
+
+                llama.free_for_generation()
+            except Exception as exc:
+                print(f"{TAG} could not stop its models before the generation: {exc}")
+
+        def before_process(self, p, *args):  # A1111 1.6+, Forge, reForge
+            self._free(p)
+
+        def process(self, p, *args):  # older WebUIs without before_process
+            self._free(p)
+
+
 script_callbacks.on_after_component(ui.remember_component)
 script_callbacks.on_ui_tabs(on_ui_tabs)
 script_callbacks.on_ui_settings(settings.register)

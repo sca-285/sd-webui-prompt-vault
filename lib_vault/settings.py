@@ -67,6 +67,7 @@ DEFAULTS = {
     "pv_vlm_max_tokens": 320,
     "pv_vlm_temperature": 0.2,
     "pv_vlm_unload_sd": True,
+    "pv_unload_on_generate": False,
     "pv_vlm_verbose": False,
     # Qwen Chat
     "pv_chat_system": "",
@@ -242,6 +243,9 @@ def register():
         .info("99 puts the whole model on the GPU; lower it if VRAM is tight"),
         "pv_vlm_unload_sd": O(True, "Memory: free the checkpoint's VRAM while the chat model starts")
         .info("recommended below 16GB"),
+        "pv_unload_on_generate": O(False, "Memory: stop Prompt Vault's models when an image is generated")
+        .info("the chat model, TIPO and WD14 are stopped as txt2img or img2img starts, so the checkpoint has the VRAM "
+              "to itself; they start again the next time they are used (a few seconds). For a GPU that cannot hold both"),
         "pv_vlm_context": O(8192, "Context: size (tokens)", gr.Slider, {"minimum": 2048, "maximum": 131072, "step": 1024})
         .info("how much of a conversation the model holds at once; longer takes more memory (Muse → ⚙ shows how much). "
               "Past what the model was trained for, see RoPE below"),

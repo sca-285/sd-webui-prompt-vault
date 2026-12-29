@@ -403,6 +403,9 @@ TIPO run in llama-server, a separate program: nothing else is installed into the
 
 - The AI models load when a button needs them and are **freed after a few idle
   minutes** (Settings). **⏹️ Stop all AI models** frees them at once.
+- **Stop on Generate** (Settings → Prompt Vault → Memory, off by default): the chat model, TIPO and WD14 are
+  stopped as txt2img or img2img starts, so a GPU that cannot hold both gives the checkpoint all its VRAM. They
+  start again the next time they are used.
 - Qwen and TIPO **never run together** by default.
 - While Qwen loads, the checkpoint can leave VRAM and come back afterwards (on by default).
 - WD14 runs on the CPU.

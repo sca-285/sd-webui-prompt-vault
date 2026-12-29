@@ -378,6 +378,26 @@ def stop_all():
     return [s.name for s in list(_all) if s.stop()]
 
 
+def free_for_generation():
+    """Settings → Memory, stop on Generate: every server and WD14 let go before the image is made."""
+    try:
+        if not settings.opt("pv_unload_on_generate"):
+            return []
+    except Exception:
+        return []
+    stopped = stop_all()
+    try:
+        from . import wd14
+
+        if wd14.unload():
+            stopped.append("WD14")
+    except Exception:
+        pass
+    if stopped:
+        print(f"{TAG} an image is being generated: stopped {', '.join(stopped)} to free its memory")
+    return stopped
+
+
 def status_all():
     return "\n".join(s.status() for s in _all)
 

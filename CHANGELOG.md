@@ -6,6 +6,11 @@ Your data (`prompt_vault/` in the WebUI folder) is never touched by an update.
 
 ## Unreleased
 
+### Memory
+- Settings → Memory, stop Prompt Vault's models when an image is generated (off by default): the chat model,
+  TIPO and WD14 are stopped as txt2img or img2img starts (the API's generations too), for a GPU that cannot
+  hold them and the checkpoint at once (#24).
+
 ### reForge on Gradio 6
 - The Vault tab's button found by its id (`tab_<id>-button`) and in Gradio 6's tab bar
   (`#tabs > .tab-wrapper > [role=tablist]`): its icon and the 🖼️ Send to Vault buttons are back.

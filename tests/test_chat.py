@@ -150,6 +150,18 @@ one = c.get(B + "/one", params={"id": cid}).json()["chat"]
 assert one["title"].startswith("a red-haired knight") and len(one["messages"]) == 2
 print("chat ok:", ev[-1]["message"]["text"])
 
+# Settings → Memory, stop on Generate: off by default, the running chat model stopped when it is on
+from lib_vault import llama as pv_llama
+assert qwen.SERVER.proc is not None and pv_llama.free_for_generation() == [] and qwen.SERVER.proc is not None
+shared.opts.pv_unload_on_generate = True
+assert qwen.SERVER.name in pv_llama.free_for_generation() and qwen.SERVER.proc is None
+assert pv_llama.free_for_generation() == []  # nothing left to stop
+shared.opts.pv_unload_on_generate = False
+again = c.post(B + "/new").json()["chat"]["id"]
+assert send(again, "again after the stop")[-1]["done"] and qwen.SERVER.proc is not None  # started again when used
+c.post(B + "/delete", json={"id": again})
+print("stop on Generate ok")
+
 # what llama-server streams is UTF-8 with no charset said: curly quotes and Vietnamese come through whole
 u8 = c.post(B + "/new").json()["chat"]["id"]
 ev = send(u8, "“Come closer,” he said — the day’s cô gái tóc đỏ")
